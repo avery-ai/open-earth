@@ -4,3 +4,6 @@ node_modules/
 .DS_Store
 preview.html
 world.geojson
+brooklyn.obj
+output/
+!docs/output/

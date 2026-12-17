@@ -21,22 +21,7 @@ const counts = { road: 0, path: 0, park: 0, building: 0 };
 const inside = ([x, y], pad = 0) =>
   x >= west - pad && x <= east + pad && y >= south - pad && y <= north + pad;
 
-function classify(t) {
-  if (t.building && t.building !== 'no') return 'building';
-  if (t.leisure === 'park') return 'park';
-  if (t.area === 'yes' || t.tunnel === 'yes') return;
-  if (/^(footway|path|steps|cycleway|pedestrian|bridleway)$/.test(t.highway)) return 'path';
-  if (/^(residential|living_street|service|unclassified|road|((motorway|trunk|primary|secondary|tertiary)(_link)?))$/.test(t.highway)) return 'road';
-}
-
-function meters(t) {
-  const match = t.height?.trim().match(/^([0-9.]+)\s*(m|ft|feet|')?$/i);
-  const h = Number(match?.[1]) * (match?.[2] && !/^m$/i.test(match[2]) ? 0.3048 : 1);
-  if (h > 0) return +h.toFixed(2);
-  const levels = Number(t['building:levels']);
-  return Number.isFinite(levels) && levels > 0 ? levels * 3 : 9;
-}
-
+import {classify,meters} from './classify.mjs'
 function collect(item) {
   if (item.type === 'node') {
     const xy = [item.lon, item.lat];

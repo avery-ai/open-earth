@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang=en><meta charset=utf-8><title>Open Earth • Third Street</title>
+<meta name=viewport content="width=device-width, initial-scale=1">
+<style>
+body{margin:0;background:#b5cddb;font:14px system-ui;color:white}
+header,footer{background:#11231edb;position:fixed;padding:12px 18px;border-radius:10px;left:14px}
+header{top:14px}footer{bottom:14px;font-size:12px}a{color:inherit}canvas{display:block}
+</style>
+<header>Loading the Brooklyn sample…</header>
+<footer><a href="https://github.com/avery-ai/open-earth">Get the code</a> · © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> · Textures by Poly Haven</footer>
+<script type=importmap>{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script>
+<script type=module>
+import * as T from 'three'
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
+import {addBrooklyn} from './brooklyn/load.js'
+const scene=new T.Scene(),camera=new T.PerspectiveCamera(66,1,.08,300)
+const renderer=new T.WebGLRenderer({antialias:true})
+renderer.shadowMap.enabled=true
+renderer.shadowMap.type=T.PCFShadowMap
+document.body.append(renderer.domElement)
+function resize(){
+ renderer.setSize(innerWidth,innerHeight)
+ camera.aspect=innerWidth/innerHeight
+ camera.updateProjectionMatrix()
+}
+resize();addEventListener('resize',resize)
+scene.background=new T.Color(0xb5cddb)
+scene.add(new T.HemisphereLight(0xfff6ee,0xd1d8dc,1.15))
+const sun=new T.DirectionalLight(0xffe6ca,2.25)
+sun.position.set(-53,38,-30);sun.target.position.set(-30,0,0);scene.add(sun,sun.target)
+sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.normalBias=.035;sun.shadow.bias=-.00014
+Object.assign(sun.shadow.camera,{left:-60,right:60,top:49,bottom:-49,near:.1,far:130});sun.shadow.camera.updateProjectionMatrix()
+camera.position.set(-42,2.3,1)
+const controls=new OrbitControls(camera,renderer.domElement)
+controls.target.set(-29,4,15);controls.update()
+const status=document.querySelector('header')
+try{
+ let boxes=0
+ const block=await addBrooklyn(scene,'./output/',()=>boxes++)
+ block.traverse(obj=>{
+  if(!obj.isMesh)return
+  obj.castShadow=obj.receiveShadow=true
+  if(obj.material.name==='Surface 5'){
+   obj.material.vertexColors=false;obj.material.color.set(0x395468)
+  }
+ })
+ status.textContent='Third Street · '+block.children.length+' objects · '+boxes+' collision boxes · Drag to orbit'
+ const draw=()=>renderer.render(scene,camera)
+ controls.addEventListener('change',draw);addEventListener('resize',draw);draw()
+}catch(e){status.textContent=e.message;throw e}
+</script></html>

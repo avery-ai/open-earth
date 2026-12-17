@@ -1,43 +1,66 @@
 # Open Earth
 
-[Explore the map](https://avery-ai.github.io/open-earth/) · [Add a place](https://github.com/avery-ai/open-earth/issues/new?template=place.md)
+[Explore a 3D Brooklyn street](https://avery-ai.github.io/open-earth/street.html) · [Download the model](https://avery-ai.github.io/open-earth/output/ThirdStreet.glb) · [Get collision boxes](https://avery-ai.github.io/open-earth/output/collision.json) · [Explore the New York map](https://avery-ai.github.io/open-earth/)
 
-Help us rebuild the world digitally, one block at a time. Start with something you know better than a map does. A missing path through a park, a building that's too tall, the trees on your block. We want an open map people can use in games, art and simulations.
+Help build an open 3D world that people can use in their own games. Start with a Brooklyn block, generate city geometry from open map data, or contribute a generator for the architecture of your neighborhood.
 
-Our first two areas surround Fort Greene Park in Brooklyn and Washington Square Park in Manhattan. The preview shows simplified buildings, roads, paths, parks and a Brooklyn tree inventory. It's an editable starting point. Some heights are estimates.
+## Put Brooklyn in your game
 
-[![Explore Fort Greene Park](docs/fort-greene.png)](https://avery-ai.github.io/open-earth/)
+Download the GLB above and import it into a glTF 2.0 viewer or engine. The block has 29 separate brownstones, stoops, windows, ironwork, street trees, pavement and an asphalt road. Units are metres with Y up. [The Three.js example](example.html) loads the same standalone asset you can download.
 
-## Contribute in a minute
+The collision file provides full box sizes and centers for houses, sidewalks and the road. Supply your physics engine's static box constructor as the third argument. The example viewer only counts the boxes. Trees, stairs and railings need finer colliders. For engines that change units or axes on import, apply that same transform to each box.
 
-1. [Open the map](https://avery-ai.github.io/open-earth/), select a neighborhood and click a feature.
-2. Choose **Suggest a correction**. GitHub fills in its ID. Describe what should change and how you know. You can also change the name or height, download the proposed edit and paste its contents into the issue.
-3. If your neighborhood isn't here yet, [add a place](https://github.com/avery-ai/open-earth/issues/new?template=place.md). Anyone can suggest a location. A GitHub account is required to submit an issue.
+```js
+import {addBrooklyn} from './brooklyn/load.js'
+await addBrooklyn(scene, '/assets/', (name, center, size) => {
+  // Register a static box in your physics engine. Half extents are size / 2.
+})
+```
 
-Suggestions are public and reviewed before inclusion. Keep personal information out. Submit only your own observations or sources that permit reuse. No proprietary maps, game assets or street imagery. Contributions to the combined map are under ODbL 1.0. Code contributions are MIT.
+[Brownstone.h](brooklyn/Brownstone.h) and [BrooklynTrees.h](brooklyn/BrooklynTrees.h) are portable versions of the exterior generation code used by Super Earth. The exporter builds static leaves and simpler PBR materials. It does not include the game's renderer, interiors, people, gameplay or destruction. The block is a detailed example and is separate from the citywide footprint models.
 
-## Make your own version
+## Contribute code
 
-Use Node.js 22 or later. The sample data and preview need no packages.
+Fork the project, install Node.js 22+ and a C++17 compiler, and run these commands from the repository root. Set CXX to your compiler path if needed. The example opens at http://127.0.0.1:48129/ after you start it.
 
 ```sh
-node --test test.mjs
-node preview.mjs
+npm ci --ignore-scripts
+npm test
+npm run brooklyn
+npm run example
 ```
 
-Open preview.html in a browser. Drop in your own data with **Open GeoJSON**. Local files stay on your device. The viewer understands WGS84 longitude and latitude, with kind set to building, park, path, road or tree. Heights are in meters.
+Edit a procedural facade, add a tree species, improve the lighting, or add another neighborhood style. Include a before and after image and a test with your pull request. [Contributor guide](CONTRIBUTING.md) · [Suggest a place](https://github.com/avery-ai/open-earth/issues/new?template=place.md)
 
-Run `node build.mjs layers.json` for Brooklyn or `node build.mjs manhattan.json` for Manhattan to export world.geojson. Each manifest lists the sources in order. Swap a file to replace a layer, or append a credited file to apply corrections. Keep the original ID so an update survives future imports. A missing target stops the build. To change an entire shape, use action replace and provide its full geometry and properties. To delete it, use remove. A new feature needs a unique string ID and no action.
+## Build your city
 
-Example edit format for a fictional tree
+The same [roof and shared wall code](roof-core.mjs) used for Brooklyn turns mapped footprints into OBJ geometry. Use a fresh output directory for each build. The report lists any skipped or repaired shapes. The OBJ files use metres and Y up, without the detailed street's materials.
 
-```json
-{"type":"FeatureCollection","features":[{"type":"Feature","id":"example/tree-1","geometry":null,"properties":{"action":"update","height":12}}]}
+```sh
+# Build both included boroughs, or just Manhattan.
+npm run city -- docs/tiles output/nyc
+npm run city -- docs/tiles output/midtown-and-beyond Manhattan
+
+# Bring your own node-sorted OpenStreetMap extract. Replace the example bounds.
+node osm.mjs region.osm.pbf output/district -74.006 40.724 -73.989 40.737
+npm run city -- output/district/osm.geojson output/model
 ```
 
-For another city, see [extracting an area](OSM.md). After reviewing changes, regenerate preview.html and copy it to docs/index.html for Pages. The game can separately test selected corrections. Edits do not change a live game.
+Custom areas use a local origin at the first building. Only use small areas with this local projection. For the bundled NYC data, all tiles use the same Brooklyn origin. Thirty matched Fort Greene buildings have multiple roof sections.
+
+## Coverage
+
+| Area | Building outlines | Road segments | Paths | Parks | Survey trees |
+|---|---:|---:|---:|---:|---:|
+| Brooklyn | 330,907 | 24,242 | 88,415 | 436 | 868 |
+| Manhattan | 45,416 | 12,380 | 43,216 | 399 | 0 |
+
+These are features extracted from the bundled snapshot. Counts are not a census. Tree data covers a small area near Fort Greene. Many heights are estimated. The browser map streams 331 tiles as you pan. It uses simple outlines, including for buildings with setbacks. It does not provide complete land cover, complex multipolygons or the other three boroughs.
+
+Check [the Empire State Building](https://avery-ai.github.io/open-earth/#empire-state-building) by selecting the central footprint. Its source is [way 34633854](https://www.openstreetmap.org/way/34633854) and its OBJ object is way_34633854 in -7399_4074.obj. [Coverage tests](coverage.test.mjs) recount every tile and check six named landmarks.
 
 ## Sources and permissions
 
-- Code is [MIT](LICENSE). Map data is separate. The combined database and OSM extracts are available under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Credit [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright). Download the source [data](data) and see [OSM.md](OSM.md) for limitations.
-- [NYC Parks Forestry Tree Points](https://data.cityofnewyork.us/d/hn5i-inap), [NYC terms](https://www.nyc.gov/main/terms-of-use). The bundled subset uses inventory coordinates and trunk diameters near Fort Greene. Heights are estimates. Run `node trees.mjs survey.json` on a downloaded NYC JSON array to rebuild from an updated survey.
+- Original code is [MIT](LICENSE). The vendored Three.js files have [their own MIT notice](docs/three/LICENSE). [Poly Haven materials](brooklyn/materials/CREDITS.txt) are CC0.
+- The map database, derived footprints, lot layouts and combined map data are [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Credit [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright). Keep source attribution when sharing models. See [data and rebuild notes](OSM.md).
+- [NYC borough boundaries](https://data.cityofnewyork.us/d/gthc-hcne) and [NYC Parks Forestry Tree Points](https://data.cityofnewyork.us/d/hn5i-inap) come from NYC Open Data. [City terms](https://www.nyc.gov/main/terms-of-use).
