@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang=en>
+<meta charset=utf-8>
+<meta name=viewport content="width=device-width, initial-scale=1">
+<title>Open Earth</title>
+<style>
+*{box-sizing:border-box}
+body{--ink:oklch(28% .041 169);--paper:oklch(99% .01 92);--gap:clamp(.7rem,2vw,2rem);margin:0;background:var(--paper);color:var(--ink);font:14px system-ui;display:grid;grid-template-rows:auto 1fr;height:100dvh}
+header,nav,button,label,footer{display:flex;align-items:center;gap:10px}
+header{padding:14px var(--gap);border-block-end:1px solid #263c3620}
+h1{font:normal 29px Georgia;letter-spacing:-1.5px;margin:0}
+#place{margin-inline-start:18px;border-inline-start:1px solid #18342b33;padding-inline-start:24px;max-inline-size:40vw;white-space:nowrap;overflow:clip;text-overflow:ellipsis}
+button,summary,label{cursor:pointer;user-select:none}
+button{justify-content:center;font:600 13px system-ui;background:none;color:inherit;border:none;min-width:42px;min-height:42px;border-radius:9px}
+#load{background:var(--ink);color:var(--paper);padding-inline:16px;margin-inline-start:auto}
+@media(hover:hover) and (pointer:fine){button:hover,label:hover{background:#26443410}#load:hover{background:#35614c}}
+:is(button,a,summary,label):active{opacity:.64}
+:focus-visible{outline:3px solid coral}
+main{position:relative;min-height:0;overflow:clip;background:#eae6d9}
+canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+canvas:active{cursor:grabbing}
+details,nav,article,output{position:absolute;background:var(--paper);border-radius:13px;box-shadow:0 4px 20px #26393218,0 0 0 1px #26393214}
+details{inset:var(--gap) auto auto var(--gap);padding:4px}
+details[open]{width:205px}
+summary{padding:11px 13px;font-weight:600}
+label{padding:9px 12px;border-radius:8px;font-size:13px}
+label i{width:12px;height:12px;border-radius:3px;border:1px solid #18342b33}
+label span{margin-inline-start:auto;font:11px monospace;opacity:.7}
+input{accent-color:#27624d;width:17px;height:17px;margin:0}
+nav{inset:var(--gap) var(--gap) auto auto;flex-direction:column;gap:0;padding:4px}
+nav button{font-size:22px}
+#mode{font-size:14px}
+#north{color:#c84d33;font-size:18px}
+article{inset:auto auto 48px var(--gap);width:min(300px,85vw);padding:18px;overflow-wrap:anywhere}
+article button{float:right;font-size:19px}
+h2{font:24px Georgia;margin:6px 0}
+small{letter-spacing:2px;text-transform:uppercase;font-weight:600}
+output{inset:45% auto auto 50%;translate:-50% -50%;padding:18px}
+footer{position:absolute;inset:auto 0 0;background:#fffdf5eb;justify-content:space-between;font-size:11px;padding:7px var(--gap)}
+a{color:inherit}
+#scale{border:solid currentColor;border-width:0 1px 2px;text-align:center;font:11px monospace}
+@media(max-width:620px){#place{display:none}header{gap:6px}h1{font-size:24px}#load{padding-inline:10px}footer{font-size:10px}}
+article{max-height:calc(100% - 56px);overflow:auto}
+form input{font:16px system-ui;border:1px solid #29453355;border-radius:6px;width:135px;height:35px;padding:6px}
+form label{justify-content:space-between}
+form button{background:var(--ink);color:var(--paper);width:100%;margin-block-start:8px}
+form button:hover{background:#365945}
+select{font:inherit;color:inherit;background:none;border:0;padding-block:8px}
+@media(max-width:820px){header{flex-wrap:wrap}#place{display:block;order:4;margin:0;padding:0;border:none;max-inline-size:100%;width:100%}}
+#suggest{display:block;text-align:center;font-weight:600;margin:12px 0;color:#18553f}
+#help{font-weight:650;font-size:13px;text-decoration:none;padding:10px;background:#f6d378;border-radius:8px}
+form button{font-size:13px;float:none}
+@media(max-width:540px){#load{font-size:0;width:42px;padding:0}#load:after{content:'↑';font-size:20px}#help{margin-left:4px}}
+</style>
+<header>
+<svg width="32" height="32" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.6"><g transform="rotate(28 16 16)"><circle cx="16" cy="16" r="15"/><ellipse cx="16" cy="16" rx="7" ry="15"/><ellipse cx="16" cy="16" rx="15" ry="6"/></g></svg>
+<h1>Open Earth</h1><div id=place><select id=area aria-label="Map area"><option>Fort Greene Park · Brooklyn</option><option>Washington Square Park · Manhattan</option><option hidden>Custom</option></select></div>
+<button id=load aria-label="Open GeoJSON">↑ &nbsp; Open GeoJSON</button><input hidden type=file id=file accept=".geojson,.json">
+<a id=help href="https://github.com/avery-ai/open-earth/issues/new?template=place.md" target="_blank" rel="noopener">Add a place ↗</a></header>
+<main>
+<canvas tabindex=0 aria-label="Interactive map. Arrow keys pan, plus and minus zoom."></canvas>
+<details><summary>Layers</summary></details>
+<nav aria-label="Map controls">
+<button id=north title="Face north" aria-label="Face north">▲</button>
+<button id=left title="Rotate left">↶</button><button id=right title="Rotate right">↷</button>
+<button id=plus title="Zoom in">+</button><button id=minus title="Zoom out">−</button>
+<button id=mode title="Switch to overhead view">2D</button><button id=reset title="Reset view">⌖</button>
+</nav>
+<article hidden aria-live=polite><button id=close aria-label="Close selection">×</button><small></small><h2></h2><div id=info></div><a id=suggest target="_blank" rel="noopener">Suggest a correction ↗</a><form hidden><label>Name<input id=editName maxlength=180></label><label>Height (m)<input type=number min=0 step=any id=editHeight></label><button>Download proposed edit ↓</button></form></article>
+<output>Loading map…</output>
+<footer><a href="https://github.com/avery-ai/open-earth">Source &amp; data</a><div id=scale></div><div><a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a> · <a href="https://www.nycgovparks.org/">NYC Parks</a></div></footer>
+</main>
+<script>
+const $=q=>document.querySelector(q),c=$('canvas'),ctx=c.getContext('2d'),panel=$('details'),statusBox=$('output')
+panel.open=innerWidth>620&&innerHeight>480
+const colors={building:'#d8b299',road:'#fffcf4',path:'#eed4a4',park:'#aecb90',tree:'#408361'}
+const layers={}
+for(const k in colors){
+ const l=document.createElement('label')
+ l.innerHTML='<i style="background:'+colors[k]+'"></i>'+k[0].toUpperCase()+k.slice(1)+'s<span></span><input type=checkbox checked>'
+ panel.append(l)
+ layers[k]=l.lastChild
+ layers[k].onchange=()=>{if(selected?.k===k)select(null);queue()}
+}
+let w,h,d,angle,z,dx,dy,iso=true,custom=false,extent=800,items=[],selected,hits=[],pending=false
+function reset(){
+ angle=custom?0:-.28;dx=dy=0;z=custom?Math.min(w,h)*.85/extent:Math.min(w/600,h/490)
+ select(null);queue()
+}
+function resize(){w=c.clientWidth;h=c.clientHeight;d=Math.min(devicePixelRatio,2);c.width=w*d;c.height=h*d;queue()}
+new ResizeObserver(resize).observe(c);resize();reset()
+let manhattan=false,brooklyn=globalThis.OPEN_EARTH
+function load(data,name){
+ let things=[],minX=180,minY=90,maxX=-180,maxY=-90
+ for(const f of data.features){
+  const p=f.properties||{},g=f.geometry
+  if(!g?.coordinates)continue
+  const type=g.type.replace('Multi',''),k=p.kind||({Point:'tree',Polygon:'building',LineString:'road'})[type]
+  if(!Object.hasOwn(colors,k))continue
+  for(const part of g.type.startsWith('Multi')?g.coordinates:[g.coordinates]){
+   const rings=type==='Point'?[[part]]:type==='LineString'?[part]:part
+   if(!rings[0]?.length)continue
+   for(const [x,y] of rings[0]){
+    if(!Number.isFinite(x+y)||Math.abs(x)>180||Math.abs(y)>90)throw Error()
+    minX=Math.min(x,minX);maxX=Math.max(x,maxX);minY=Math.min(y,minY);maxY=Math.max(y,maxY)
+   }
+   things.push({k,rings,p,id:f.id??p.id,height:Math.max(0,parseFloat(p.height)||0),type})
+  }
+ }
+ if(!things.length)throw Error()
+ const lon=name?(minX+maxX)/2:manhattan?-73.9973:-73.9753,lat=name?(minY+maxY)/2:manhattan?40.7308:40.6917,m=111320*Math.cos(lat*Math.PI/180)
+ for(const t of things){
+  t.rings=t.rings.map(r=>r.map(([x,y])=>[(x-lon)*m,(lat-y)*111132]))
+  let a=Infinity,b=Infinity,u=-Infinity,v=-Infinity
+  for(const [x,y] of t.rings[0]){a=Math.min(a,x);b=Math.min(b,y);u=Math.max(u,x);v=Math.max(v,y)}
+  t.x=(a+u)/2;t.y=(b+v)/2;t.r=Math.hypot(a-u,b-v)/2
+ }
+ items=things;custom=!!name;extent=Math.max(60,(maxX-minX)*m,(maxY-minY)*111132)
+ if(name){$('#area').options[2].textContent=name;$('#area').selectedIndex=2}
+ for(const k in layers)layers[k].previousSibling.textContent=items.filter(t=>t.k===k).length.toLocaleString()
+ statusBox.hidden=true;reset()
+}
+function queue(){if(!pending){pending=true;requestAnimationFrame(draw)}}
+function draw(){
+ pending=false;hits=[]
+ ctx.setTransform(d,0,0,d,0,0);ctx.clearRect(0,0,w,h)
+ const a=Math.cos(angle)*z,b=Math.sin(angle)*z,q=iso?.77:1,e=iso?.64*z:0,X=w/2+dx,Y=h/2+dy
+ const project=([x,y])=>[X+x*a-y*b,Y+(x*b+y*a)*q]
+ $('#north').style.transform='rotate('+angle+'rad)'
+ const s=[1,2,5,10,20,50,100,200,500,1000,2000,5000,10000,20000,50000].filter(n=>n*z<=96).pop()||1
+ $('#scale').style.width=s*z+'px';$('#scale').textContent=s>=1000?s/1000+' km':s+' m'
+ const visible={park:[],road:[],path:[],objects:[]}
+ for(const t of items){
+  if(!layers[t.k].checked)continue
+  const [x,y]=project([t.x,t.y]),r=t.r*z+10*z
+  if(x+r<0||x-r>w||y+r<0||y-r-t.height*e>h)continue
+  t.cx=x;t.cy=y
+  ;(visible[t.k]||visible.objects).push(t)
+ }
+ ctx.lineCap=ctx.lineJoin='round'
+ function shape(rings,offset=0,sx=0){
+  let path=new Path2D()
+  for(const ring of rings)for(let i=0;i<ring.length;i++){const [x,y]=ring[i];path[i?'lineTo':'moveTo'](x+sx,y-offset)}
+  return path
+ }
+ function paint(path,fill,stroke,width=1){
+  if(fill){ctx.fillStyle=fill;ctx.fill(path,'evenodd')}
+  if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=width;ctx.stroke(path)}
+ }
+ for(const k of ['park','road','path']){
+  for(const t of visible[k]){
+   t.path=shape(t.rings.map(r=>r.map(project)))
+   t.width=t.type==='Polygon'?0:Math.max(1,z*(parseFloat(t.p.width)||(k==='road'?10:2.6)))
+   if(t.width)paint(t.path,null,k==='road'?'#cfc7b6':'#b5aa83',t.width+1.7)
+  }
+  for(const t of visible[k]){
+   const color=t===selected?'#fb7441':k==='path'?'#faf1d5':colors[k]
+   paint(t.path,t.width?null:color,t.width?color:'#92b577',t.width||1)
+   hits.push([t,t.path,t.width])
+  }
+ }
+ visible.objects.sort((l,r)=>l.cy-r.cy)
+ for(const t of visible.objects){
+  if(t.k==='tree')continue
+  t.points=t.rings.map(r=>r.map(project))
+  t.up=e*(t.height||9)
+  paint(shape(t.points,-t.up*.42,t.up*.62),'#58432e26')
+ }
+ for(const t of visible.objects){
+  const active=t===selected
+  if(t.k==='tree'){
+   let r=Math.max(2,z*Math.min(7,(t.height||10)*.34)),x=t.cx,y=t.cy-e*(t.height||8)*.62
+   function circle(x,y,r,color){let p=new Path2D();p.arc(x,y,r,0,7);paint(p,color);return p}
+   circle(x+r*.5,t.cy+r*.2,r,'#29482d38')
+   if(iso)paint(shape([[[x,t.cy],[x,y]]]),null,'#705637',Math.max(1,z*.6))
+   const p=circle(x,y,r,active?'#fd6834':'#377251')
+   circle(x-r*.16,y-r*.21,r*.82,active?'#ff9453':['#60985c','#78a755','#57996d','#8bb25d'][Math.abs(Math.floor(t.x))%4])
+   hits.push([t,p,0]);continue
+  }
+  const u=t.up,roof=shape(t.points,u),hit=new Path2D(roof)
+  if(u)for(const ring of t.points)for(let i=1;i<ring.length;i++){
+   const [x,y]=ring[i-1],[j,l]=ring[i],side=shape([[[x,y],[j,l],[j,l-u],[x,y-u],[x,y]]])
+   paint(side,active?'#dd693b':(x-j)*(y-l)>0?'#b2856f':'#d3a88c','#79553f40',.6);hit.addPath(side)
+  }
+  paint(roof,active?'#ff9363':t.height>24?'#ffeacd':'#fff5e3',active?'#be461d':'#a78c75',active?2:.75)
+  hits.push([t,hit,0])
+ }
+ if(!custom&&layers.park.checked&&visible.park.length){
+  ctx.font='italic 19px Georgia';ctx.textAlign='center';ctx.strokeStyle='#f4f6df';ctx.lineWidth=4;ctx.fillStyle='#234834'
+  ctx.strokeText(manhattan?'Washington Square Park':'Fort Greene Park',X,Y);ctx.fillText(manhattan?'Washington Square Park':'Fort Greene Park',X,Y)
+ }
+}
+function select(t){
+ selected=t; $('article').hidden=!t
+ if(t){
+  $('form').hidden=t.id==null
+  $('#suggest').hidden=custom
+  $('#suggest').style.display=custom?'none':'block'
+  if(!custom) $('#suggest').href='https://github.com/avery-ai/open-earth/issues/new?'+new URLSearchParams({title:'Map correction for '+t.id,body:['Area: '+$('#area').selectedOptions[0].textContent,'Feature: '+t.id+' '+(t.p.name||t.k),'','What should change?','','How do you know? Please share a source or your own observation. Avoid private details.',''].join('\n')})
+  $('#editName').value=t.p.name||''
+  $('#editHeight').value=t.p.height??''
+  $('small').textContent=t.k
+  $('h2').textContent=t.p.name||t.k[0].toUpperCase()+t.k.slice(1)
+  $('#info').textContent=[t.height?t.height+' m tall':null,t.p.source,t.id!=null?'#'+t.id:null].filter(Boolean).join(' · ')
+ }
+ queue()
+}
+function zoom(f,x=w/2,y=h/2){
+ const next=Math.min(35,Math.max(.000001,z*f));f=next/z
+ dx=(dx+w/2-x)*f+x-w/2;dy=(dy+h/2-y)*f+y-h/2;z=next;queue()
+}
+function rotate(delta){
+ const a=Math.cos(delta),b=Math.sin(delta),q=iso?.77:1
+ ;[dx,dy]=[dx*a-dy*b/q,dy*a+dx*b*q];angle+=delta;queue()
+}
+$('#plus').onclick=()=>zoom(1.35);$('#minus').onclick=()=>zoom(1/1.35)
+$('#left').onclick=()=>rotate(-Math.PI/8);$('#right').onclick=()=>rotate(Math.PI/8)
+$('#north').onclick=()=>rotate(-angle);$('#reset').onclick=reset;$('#close').onclick=()=>select(null)
+$('#mode').onclick=function(){iso=!iso;dy*=iso?.77:1/.77;this.textContent=iso?'2D':'3D';this.title=iso?'Switch to overhead view':'Show heights';queue()}
+c.onwheel=ev=>{ev.preventDefault();zoom(Math.exp(-ev.deltaY*.0016),ev.offsetX,ev.offsetY)}
+let drag
+c.onpointerdown=ev=>{c.setPointerCapture(ev.pointerId);drag=[ev.clientX,ev.clientY,dx,dy]}
+c.onpointermove=ev=>{if(drag){dx=drag[2]+ev.clientX-drag[0];dy=drag[3]+ev.clientY-drag[1];queue()}}
+c.onpointercancel=()=>drag=null
+c.onpointerup=ev=>{
+ const click=drag&&Math.hypot(ev.clientX-drag[0],ev.clientY-drag[1])<5;drag=null
+ if(!click)return
+ const x=ev.offsetX*d,y=ev.offsetY*d
+ for(let i=hits.length-1;i>=0;i--){
+  const [t,p,width]=hits[i];ctx.lineWidth=Math.max(8,width)
+  if(width?ctx.isPointInStroke(p,x,y):ctx.isPointInPath(p,x,y))return select(t)
+ }
+ select(null)
+}
+c.onkeydown=ev=>{
+ const shift={ArrowUp:[0,50],ArrowDown:[0,-50],ArrowRight:[-50,0],ArrowLeft:[50,0]}[ev.key]
+ if(shift){dx+=shift[0];dy+=shift[1];queue()}
+ else if(ev.key==='+')zoom(1.35);else if(ev.key==='-')zoom(1/1.35);else if(ev.key==='Escape')select(null)
+}
+$('#load').onclick=()=>$('#file').click()
+$('#file').onchange=async ev=>{
+ const f=ev.target.files[0];if(!f)return
+ try{load(JSON.parse(await f.text()),f.name)}
+ catch{alert('Choose a WGS84 GeoJSON FeatureCollection with map features.')}
+ ev.target.value=''
+}
+$('form').onsubmit=event=>{
+ event.preventDefault()
+ const properties={action:'update'}
+ const name=$('#editName').value.trim(),height=$('#editHeight').value
+ if(name!==(selected.p.name||''))properties.name=name
+ if(height!==''&&Number(height)!==selected.p.height)properties.height=Number(height)
+ if(Object.keys(properties).length===1)return alert('Change the name or height first.')
+ const feature={type:'Feature',id:selected.id,geometry:null,properties}
+ const link=document.createElement('a')
+ link.download='proposed-edit.geojson'
+ link.href=URL.createObjectURL(new Blob([JSON.stringify({type:'FeatureCollection',features:[feature]},null,2)],{type:'application/geo+json'}))
+ link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000)
+}
+$('#area').options[1].hidden=!globalThis.OPEN_EARTH_MANHATTAN
+$('#area').onchange=function(){
+ manhattan=this.selectedIndex===1
+ load(manhattan?globalThis.OPEN_EARTH_MANHATTAN:brooklyn)
+}
+;(brooklyn?Promise.resolve(brooklyn):fetch('./world.geojson').then(r=>r.json())).then(data=>{brooklyn=data;if(!custom&&!manhattan)load(data)}).catch(()=>{statusBox.textContent='Open world.geojson to view the map.'})
+</script>
+</html>

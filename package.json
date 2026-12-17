@@ -1,0 +1,9 @@
+{
+  "name":"open-earth-local",
+  "private":true,
+  "version":"0.1.0",
+  "type":"module",
+  "license":"MIT",
+  "scripts":{"build":"node build.mjs","test":"node --test test.mjs"},
+  "devDependencies":{"osm-pbf-parser":"2.3.0"}
+}

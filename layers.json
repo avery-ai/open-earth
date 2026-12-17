@@ -1,0 +1,4 @@
+[
+  {"file":"data/osm.geojson","source":"© OpenStreetMap contributors","url":"https://www.openstreetmap.org/copyright","license":"ODbL-1.0"},
+  {"file":"data/trees.geojson","source":"NYC Parks Forestry Tree Points","url":"https://data.cityofnewyork.us/d/hn5i-inap","license":"NYC Open Data"}
+]
