@@ -6,6 +6,8 @@ Help us rebuild the world digitally, one block at a time. Start with something y
 
 Our first two areas surround Fort Greene Park in Brooklyn and Washington Square Park in Manhattan. The preview shows simplified buildings, roads, paths, parks and a Brooklyn tree inventory. It's an editable starting point. Some heights are estimates.
 
+[![Explore Fort Greene Park](docs/fort-greene.png)](https://avery-ai.github.io/open-earth/)
+
 ## Contribute in a minute
 
 1. [Open the map](https://avery-ai.github.io/open-earth/), select a neighborhood and click a feature.
